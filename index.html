@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="BODY QUEST">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <title>BODY QUEST PFC | アスリート栄養＆PFC管理</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand">
+          <span class="brand-badge">ATHLETE EDITION</span>
+          <h1>BODY QUEST PFC</h1>
+        </div>
+        <div class="header-actions">
+          <button id="dayModeToggle" class="day-mode-btn is-train" title="トレーニング日 / オフ日の炭水化物・カロリー上限切替">
+            ⚡ トレ日 (+75g C)
+          </button>
+          <button id="openSettingsModal" class="icon-btn" title="APIキー・データ管理">⚙️</button>
+        </div>
+      </div>
+
+      <div class="status-bar">
+        <div class="status-pill">
+          <span class="label">LV</span>
+          <span id="userLevel" class="val">1</span>
+          <span id="userRank" class="rank-tag">ROOKIE</span>
+        </div>
+        <div class="status-pill">
+          <span class="label">STREAK</span>
+          <span id="userStreak" class="val">0日</span>
+        </div>
+        <div class="date-nav">
+          <button id="prevDateBtn" class="nav-arrow">◀</button>
+          <span id="currentDateLabel" class="date-label">今日</span>
+          <button id="nextDateBtn" class="nav-arrow">▶</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Quest Clear Banner -->
+    <div id="questBanner" class="quest-banner hidden">
+      🎉 <strong>DAILY QUEST CLEARED!</strong> 今日の目標PFCバランスを達成しました！ (+100 EXP)
+    </div>
+
+    <!-- Main Tab Content -->
+    <main class="tab-content">
+      <!-- TAB 1: DASHBOARD -->
+      <section id="tab-dashboard" class="tab-pane active">
+        <div class="card hero-card">
+          <div class="calorie-ring-wrap">
+            <svg class="progress-ring" width="168" height="168" viewBox="0 0 168 168">
+              <circle class="ring-bg" cx="84" cy="84" r="72" />
+              <circle id="calorieRing" class="ring-fill" cx="84" cy="84" r="72" />
+            </svg>
+            <div class="ring-center">
+              <span class="ring-sub">残り摂取可能</span>
+              <span id="remainKcal" class="ring-main">2500</span>
+              <span class="ring-unit">kcal</span>
+            </div>
+          </div>
+
+          <div class="calorie-summary-grid">
+            <div class="sum-item">
+              <span class="sum-label">目標カロリー</span>
+              <span id="targetKcalDisplay" class="sum-val">2500</span>
+            </div>
+            <div class="sum-item">
+              <span class="sum-label">摂取合計</span>
+              <span id="consumedKcalDisplay" class="sum-val accent">0</span>
+            </div>
+            <div class="sum-item">
+              <span class="sum-label">PFC比率</span>
+              <span id="pfcRatioText" class="sum-val">0:0:0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- PFC Bars -->
+        <div class="card pfc-card">
+          <div class="card-header-row">
+            <h2>マクロ栄養素 (PFC)</h2>
+            <span class="mode-badge" id="activeGoalBadge">アスリート・維持</span>
+          </div>
+
+          <div class="pfc-row">
+            <div class="pfc-meta">
+              <span class="pfc-name p-color">P タンパク質</span>
+              <span class="pfc-nums"><strong id="pCurrent">0</strong> / <span id="pTarget">150</span>g <small id="pRemain">(残り 150g)</small></span>
+            </div>
+            <div class="bar-track"><div id="pBar" class="bar-fill p-bg" style="width: 0%"></div></div>
+          </div>
+
+          <div class="pfc-row">
+            <div class="pfc-meta">
+              <span class="pfc-name f-color">F 脂質</span>
+              <span class="pfc-nums"><strong id="fCurrent">0</strong> / <span id="fTarget">55</span>g <small id="fRemain">(残り 55g)</small></span>
+            </div>
+            <div class="bar-track"><div id="fBar" class="bar-fill f-bg" style="width: 0%"></div></div>
+          </div>
+
+          <div class="pfc-row">
+            <div class="pfc-meta">
+              <span class="pfc-name c-color">C 炭水化物</span>
+              <span class="pfc-nums"><strong id="cCurrent">0</strong> / <span id="cTarget">350</span>g <small id="cRemain">(残り 350g)</small></span>
+            </div>
+            <div class="bar-track"><div id="cBar" class="bar-fill c-bg" style="width: 0%"></div></div>
+          </div>
+
+          <button id="aiDailyCheckBtn" class="btn-ai-outline">
+            📊 今日の食事バランスをAI総合診断
+          </button>
+          <div id="aiDailyResult" class="ai-box hidden"></div>
+        </div>
+
+        <!-- Today's Meal Log -->
+        <div class="card">
+          <div class="card-header-row">
+            <h2>今日の食事ログ</h2>
+            <span id="mealCountBadge" class="count-badge">0件</span>
+          </div>
+          <ul id="mealLogList" class="meal-list">
+            <li class="empty-msg">まだ食事が記録されていません。「食事記録」または「AI栄養解析」から追加しましょう。</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- TAB 2: AI NUTRITION ANALYZER -->
+      <section id="tab-ai" class="tab-pane">
+        <div class="card">
+          <h2>✨ AI栄養自動解析＆PFCチェック</h2>
+          <p class="helper-text">食べたものをそのまま入力すると、AIがPFCバランスを計算しアスリート視点で評価します。</p>
+
+          <div class="form-group">
+            <label for="aiFoodInput">食事内容（量や調理法を書くと精度が上がります）</label>
+            <textarea id="aiFoodInput" rows="3" placeholder="例：コンビニのサラダチキン1個、塩おにぎり2個、ゆで卵1個"></textarea>
+          </div>
+
+          <div class="quick-prompts">
+            <button type="button" class="chip-btn" data-prompt="鶏むね肉皮なし200g、白米250g、ブロッコリー100g">鶏むね＆白米セット</button>
+            <button type="button" class="chip-btn" data-prompt="牛丼並盛1杯、生卵1個、味噌汁">牛丼並盛＋卵</button>
+            <button type="button" class="chip-btn" data-prompt="ホエイプロテイン1杯(30g)、切り餅2個">トレ後プロテイン＆餅</button>
+          </div>
+
+          <button id="analyzeFoodBtn" class="btn-primary full-width">
+            🔍 栄養とPFCバランスを解析する
+          </button>
+
+          <div id="aiApiNotice" class="notice-box hidden">
+            ⚠️ 外部サーバー（GitHub Pages等）でAI解析を使うには、右上の <strong>⚙️設定</strong> から無料のGemini APIキーを登録してください。
+          </div>
+        </div>
+
+        <!-- AI Analysis Result Card -->
+        <div id="aiResultCard" class="card hidden">
+          <div class="ai-result-header">
+            <div>
+              <span class="sub-tag">解析結果</span>
+              <h3 id="aiParsedName">食事メニュー</h3>
+            </div>
+            <div id="aiRankBadge" class="rank-circle rank-S">S</div>
+          </div>
+
+          <div class="ai-macro-grid">
+            <div class="macro-box">
+              <span>カロリー</span>
+              <input type="number" id="aiEditKcal" step="1">
+              <small>kcal</small>
+            </div>
+            <div class="macro-box p-border">
+              <span>タンパク質 (P)</span>
+              <input type="number" id="aiEditP" step="0.1">
+              <small>g</small>
+            </div>
+            <div class="macro-box f-border">
+              <span>脂質 (F)</span>
+              <input type="number" id="aiEditF" step="0.1">
+              <small>g</small>
+            </div>
+            <div class="macro-box c-border">
+              <span>炭水化物 (C)</span>
+              <input type="number" id="aiEditC" step="0.1">
+              <small>g</small>
+            </div>
+          </div>
+
+          <div class="coach-comment-box">
+            <strong>🏋️ アスリート栄養コーチ評価：</strong>
+            <p id="aiCoachComment"></p>
+          </div>
+
+          <div class="btn-row">
+            <button id="saveAiMealBtn" class="btn-primary">＋ 今日の記録に追加</button>
+            <button id="saveAiPresetBtn" class="btn-secondary">⭐ マイ定番に保存</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: QUICK LOG & PRESETS -->
+      <section id="tab-log" class="tab-pane">
+        <div class="card">
+          <div class="sub-tabs">
+            <button class="sub-tab-btn active" data-sub="presets">定番・マイ定番</button>
+            <button class="sub-tab-btn" data-sub="custom">手動入力</button>
+          </div>
+
+          <!-- Presets Sub-pane -->
+          <div id="sub-presets" class="sub-pane active">
+            <div class="filter-row">
+              <select id="categoryFilter">
+                <option value="all">すべてのカテゴリ</option>
+                <option value="favorite">⭐ マイ定番のみ</option>
+                <option value="protein">🥩 タンパク質源</option>
+                <option value="carb">🍚 炭水化物・トレ前後</option>
+                <option value="balance">🍱 定食・コンビニ</option>
+              </select>
+              <select id="portionMultiplier">
+                <option value="0.5">0.5倍</option>
+                <option value="1" selected>1.0倍 (標準)</option>
+                <option value="1.5">1.5倍</option>
+                <option value="2">2.0倍</option>
+              </select>
+            </div>
+            <div id="presetGrid" class="preset-grid"></div>
+          </div>
+
+          <!-- Custom Manual Sub-pane -->
+          <div id="sub-custom" class="sub-pane">
+            <form id="customMealForm">
+              <div class="form-group">
+                <label>食品・メニュー名</label>
+                <input type="text" id="customName" required placeholder="例：オートミール 80g">
+              </div>
+              <div class="grid-3">
+                <div class="form-group">
+                  <label>P (g)</label>
+                  <input type="number" id="customP" step="0.1" min="0" required placeholder="11.0">
+                </div>
+                <div class="form-group">
+                  <label>F (g)</label>
+                  <input type="number" id="customF" step="0.1" min="0" required placeholder="4.5">
+                </div>
+                <div class="form-group">
+                  <label>C (g)</label>
+                  <input type="number" id="customC" step="0.1" min="0" required placeholder="55.0">
+                </div>
+              </div>
+              <div class="checkbox-row">
+                <input type="checkbox" id="saveAsFavorite">
+                <label for="saveAsFavorite">マイ定番リストにも保存する</label>
+              </div>
+              <button type="submit" class="btn-primary full-width">＋ 食事を記録する</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: PROFILE & TARGET SETTINGS -->
+      <section id="tab-goals" class="tab-pane">
+        <div class="card">
+          <h2>🎯 アスリート体型・目標PFC設定</h2>
+          <form id="profileForm">
+            <div class="grid-2">
+              <div class="form-group">
+                <label>性別</label>
+                <select id="profGender">
+                  <option value="male">男性</option>
+                  <option value="female">女性</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>年齢 (歳)</label>
+                <input type="number" id="profAge" value="20" min="15" max="80">
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label>身長 (cm)</label>
+                <input type="number" id="profHeight" value="173" step="0.1">
+              </div>
+              <div class="form-group">
+                <label>体重 (kg)</label>
+                <input type="number" id="profWeight" value="68" step="0.1">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>活動レベル</label>
+              <select id="profActivity">
+                <option value="1.375">軽め（週1〜2回の軽い運動）</option>
+                <option value="1.55">標準（週3〜4回の筋トレ・スポーツ）</option>
+                <option value="1.725" selected>高い（週5〜6回の高強度トレーニング）</option>
+                <option value="1.9">アスリート（毎日の激しい練習＋筋トレ）</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>ボディメイク目的</label>
+              <select id="profGoal">
+                <option value="athlete_recomp" selected>アスリート・リコンプ（維持＋筋密度UP）</option>
+                <option value="athlete_cut">アスリート・キレ出し減量（-350kcal / ローファット）</option>
+                <option value="athlete_lean_bulk">アスリート・クリーン増量（+250kcal / ハイカーボ）</option>
+              </select>
+            </div>
+
+            <button type="button" id="calcAutoTargetsBtn" class="btn-secondary full-width">
+              ⚡ 身体データから目標PFCを自動計算
+            </button>
+
+            <hr class="divider">
+
+            <h3>オフ日ベース目標値（手動微調整可）</h3>
+            <div class="grid-2">
+              <div class="form-group">
+                <label>目標カロリー (kcal)</label>
+                <input type="number" id="targetKcalInput" value="2600">
+              </div>
+              <div class="form-group">
+                <label>トレ日追加カーボ (g)</label>
+                <input type="number" id="trainCarbBonusInput" value="75">
+              </div>
+            </div>
+            <div class="grid-3">
+              <div class="form-group">
+                <label>P (g)</label>
+                <input type="number" id="targetPInput" value="145">
+              </div>
+              <div class="form-group">
+                <label>F (g)</label>
+                <input type="number" id="targetFInput" value="55">
+              </div>
+              <div class="form-group">
+                <label>C (g)</label>
+                <input type="number" id="targetCInput" value="380">
+              </div>
+            </div>
+
+            <button type="submit" class="btn-primary full-width">💾 設定を保存して反映</button>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav">
+      <button class="nav-btn active" data-tab="dashboard">
+        <span class="nav-icon">📊</span>
+        <span>ダッシュボード</span>
+      </button>
+      <button class="nav-btn" data-tab="ai">
+        <span class="nav-icon">✨</span>
+        <span>AI栄養解析</span>
+      </button>
+      <button class="nav-btn" data-tab="log">
+        <span class="nav-icon">🍽️</span>
+        <span>食事記録</span>
+      </button>
+      <button class="nav-btn" data-tab="goals">
+        <span class="nav-icon">🎯</span>
+        <span>目標設定</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Settings Modal (API Key & Backup) -->
+  <div id="settingsModal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>⚙️ アプリ設定・AI連携</h3>
+        <button id="closeSettingsModal" class="close-btn">✕</button>
+      </div>
+      <div class="form-group">
+        <label for="geminiApiKeyInput">Gemini APIキー（AI栄養解析用・端末内のみ保存）</label>
+        <input type="password" id="geminiApiKeyInput" placeholder="AIzaSy...">
+        <small class="helper-text">Google AI Studioで無料取得したAPIキーを入力すると、GitHub Pages上でもAI栄養解析が使えます。未入力の場合は内蔵のスマート栄養辞書で簡易計算します。</small>
+      </div>
+      <button id="saveApiKeyBtn" class="btn-primary full-width">APIキーを保存</button>
+
+      <hr class="divider">
+      <div class="btn-row">
+        <button id="exportDataBtn" class="btn-secondary">📤 データ書き出し (JSON)</button>
+        <button id="resetTodayBtn" class="btn-danger">🗑️ 今日のログ削除</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
